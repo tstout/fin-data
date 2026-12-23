@@ -119,3 +119,10 @@
     (prune-local-backups! (backup-directory))
     (log/infof "Database backup complete: %s" (.getAbsolutePath archive))
     archive))
+    
+(comment
+  (backup-directory)
+  (backup-daily!)
+  (ns-publics 'fin-data.backup)
+ ;;
+ )

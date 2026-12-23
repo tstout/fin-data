@@ -5,24 +5,25 @@
             [next.jdbc :as jdbc]
             [clojure.tools.logging :as log]
             [fin-data.md5 :refer [md5]])
-  (:import [java.text SimpleDateFormat]
-           [java.time.format DateTimeFormatter FormatStyle]
+  (:import [java.time.format DateTimeFormatter DateTimeParseException]
            [java.time LocalDate]
+           [java.util Locale]
            [java.sql Date]))
+
+(def ^:private email-date-formatter
+  (DateTimeFormatter/ofPattern "MMMM d, yyyy" Locale/US))
 
 (defn to-sql-date
   "Convert date string of the format April 09, 2024 to a 
    java.sql Date object."
   [date-str]
   (try
-    (-> FormatStyle/LONG
-        DateTimeFormatter/ofLocalizedDate
-        (.parse date-str)
-        LocalDate/from
+    (-> date-str
+        (LocalDate/parse email-date-formatter)
         Date/valueOf)
-    (catch Exception _
-      (log/errorf "Error parsing date '%s' using 1-1-1970" date-str)
-      (java.sql.Date/valueOf "1970-01-01"))))
+    (catch DateTimeParseException e
+      (log/errorf e "Error parsing transaction date '%s'" date-str)
+      (Date/valueOf "1970-01-01"))))
 
 (defn data-src
   "Grab the datasource from the sys-loader context"
