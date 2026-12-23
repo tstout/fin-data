@@ -31,19 +31,34 @@
   (-> (HttpClient/newHttpClient)
       (.send req (HttpResponse$BodyHandlers/ofString))))
 
+(defn- fetch-account-record [uri]
+  (-> uri
+      get-request
+      http-tx
+      .body
+      edn/read-string
+      first))
+
 (defn fetch-account [uri]
-  (log/infof "fetch-acccount %s" uri)
+  (log/infof "fetch-account %s" uri)
   (try 
-    (-> uri
-        get-request
-        http-tx
-        .body
-        edn/read-string
-        first
+    (-> (fetch-account-record uri)
         decrypt-creds)
     (catch Exception e
       (log/error "fetch-account error" e)
       (throw (ex-info "Error fetching account creds"
+                      {:uri uri}
+                      e)))))
+
+(defn fetch-account-user-id [uri]
+  (log/infof "fetch-account-user-id %s" uri)
+  (try
+    (-> (fetch-account-record uri)
+        :user_id
+        decrypt-txt)
+    (catch Exception e
+      (log/error "fetch-account-user-id error" e)
+      (throw (ex-info "Error fetching account user id"
                       {:uri uri}
                       e)))))
 
