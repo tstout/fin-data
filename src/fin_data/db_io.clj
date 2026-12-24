@@ -1,28 +1,46 @@
 (ns fin-data.db-io
   (:require [clojure.java.io :as io]
+            [clojure.string :as string]
             [sys-loader.bootstrap :as sys-boot]
             [next.jdbc.result-set :as rs]
             [next.jdbc :as jdbc]
             [clojure.tools.logging :as log]
             [fin-data.md5 :refer [md5]])
-  (:import [java.time.format DateTimeFormatter DateTimeParseException]
+  (:import [java.time.format DateTimeFormatter DateTimeFormatterBuilder
+            DateTimeParseException ResolverStyle]
            [java.time LocalDate]
            [java.util Locale]
            [java.sql Date]))
 
-(def ^:private email-date-formatter
-  (DateTimeFormatter/ofPattern "MMMM d, yyyy" Locale/US))
+(defn- email-date-formatter [pattern]
+  (-> (DateTimeFormatterBuilder.)
+      .parseCaseInsensitive
+      (.appendPattern pattern)
+      (.toFormatter Locale/US)
+      (.withResolverStyle ResolverStyle/STRICT)))
+
+(def ^:private email-date-formatters
+  (mapv email-date-formatter
+        ["MMMM d, uuuu"
+         "MMM d, uuuu"
+         "M/d/uuuu"]))
+
+(defn- parse-email-date [date-str]
+  (when (string? date-str)
+    (let [date-str (string/trim date-str)]
+      (some (fn [formatter]
+              (try
+                (LocalDate/parse date-str formatter)
+                (catch DateTimeParseException _ nil)))
+            email-date-formatters))))
 
 (defn to-sql-date
-  "Convert date string of the format April 09, 2024 to a 
-   java.sql Date object."
+  "Convert a supported US-formatted email date to java.sql.Date."
   [date-str]
-  (try
-    (-> date-str
-        (LocalDate/parse email-date-formatter)
-        Date/valueOf)
-    (catch DateTimeParseException e
-      (log/errorf e "Error parsing transaction date '%s'" date-str)
+  (if-let [date (parse-email-date date-str)]
+    (Date/valueOf date)
+    (do
+      (log/errorf "Error parsing date '%s' using 1-1-1970" date-str)
       (Date/valueOf "1970-01-01"))))
 
 (defn data-src

@@ -9,6 +9,14 @@
   (is (= (java.sql.Date/valueOf "2024-04-09")
          (to-sql-date "April 09, 2024"))))
 
+(deftest parses-abbreviated-and-numeric-us-email-dates
+  (is (= (java.sql.Date/valueOf "2026-12-23")
+         (to-sql-date "Dec 23, 2026")))
+  (is (= (java.sql.Date/valueOf "2026-12-03")
+         (to-sql-date "12/3/2026")))
+  (is (= (java.sql.Date/valueOf "2026-12-23")
+         (to-sql-date "12/23/2026"))))
+
 (deftest parses-email-dates-independent-of-default-locale
   (let [default-locale (Locale/getDefault)]
     (try
@@ -20,4 +28,6 @@
 
 (deftest falls-back-to-epoch-date-for-unrecognized-email-date
   (is (= (java.sql.Date/valueOf "1970-01-01")
-         (to-sql-date "not a date"))))
+         (to-sql-date "not a date")))
+  (is (= (java.sql.Date/valueOf "1970-01-01")
+         (to-sql-date nil))))

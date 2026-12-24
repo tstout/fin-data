@@ -77,26 +77,34 @@
           bigdec
           (* sign)))))
 
+(def ^:private us-date-pattern
+  (str "(?:(?:January|February|March|April|May|June|July|August|September|October|November|December"
+       "|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)"
+       "\\s+\\d{1,2},?\\s+\\d{4}|\\d{1,2}/\\d{1,2}/\\d{4})"))
+
+(def ^:private us-date-regex
+  (re-pattern (str "(?i)" us-date-pattern "\\b")))
+
+(def ^:private labeled-us-date-regex
+  (re-pattern
+   (str "(?i)(?:\\b(?:purchase\\s+date|transaction\\s+date|date|when)\\s*:?"
+        "\\s*(?:on\\s+)?|\\bon\\s*:\\s*)("
+        us-date-pattern ")\\b")))
+
+(defn- extract-us-date [text]
+  (let [normalized (-> (or text "")
+                       (string/replace "\u00a0" " ")
+                       (string/replace #"\s+" " "))]
+    (re-find us-date-regex normalized)))
+
 (defn find-date
-  "TODO - add docs here..."
+  "Extract a US-formatted date only when it follows a transaction date label."
   [words]
-  (when-let [date-index ((some-fn #(string/index-of % "January")
-                                  #(string/index-of % "February")
-                                  #(string/index-of % "March")
-                                  #(string/index-of % "April")
-                                  #(string/index-of % "May")
-                                  #(string/index-of % "June")
-                                  #(string/index-of % "July")
-                                  #(string/index-of % "August")
-                                  #(string/index-of % "September")
-                                  #(string/index-of % "October")
-                                  #(string/index-of % "November")
-                                  #(string/index-of % "December")) words)]
-    (->> (take 3
-               (-> (subs words date-index)
-                   string/trim
-                   (string/split #" ")))
-         (string/join " "))))
+  (let [normalized (-> (or words "")
+                       (string/replace "\u00a0" " ")
+                       (string/replace #"\s+" " "))]
+    (some-> (re-find labeled-us-date-regex normalized)
+            second)))
 
 (defn find-merchant
   "TODO - add docs here..."
@@ -115,6 +123,8 @@
 (def ^:private merchant-labels
   ["made at" "where" "from" "merchant" "type"])
 
+(def ^:private date-labels
+  #{"purchase date" "transaction date" "date" "when" "on"})
 
 (defn- html-cell-text [cell]
   (-> (.text cell)
@@ -131,6 +141,9 @@
     (cond
       (includes? label "made at") "made at"
       (contains? #{"where" "from" "merchant" "type"} label) label)))
+
+(defn- date-label? [label]
+  (contains? date-labels label))
 
 (defn- find-html-merchant [html]
   (let [rows (mapv (fn [row]
@@ -164,6 +177,12 @@
             :text (html-cell-text row)}))
        (.select (Jsoup/parse html) "tr")))
 
+(defn- find-html-date [html]
+  (some (fn [{:keys [label value]}]
+          (when (date-label? label)
+            (extract-us-date value)))
+        (html-transaction-rows html)))
+
 (defn- parse-html-amount [value sign]
   (when-let [amount (and value
                          (re-find #"[-+]?\s*\$?\s*[\d,]+(?:\.\d{1,2})?" value))]
@@ -179,7 +198,7 @@
         sign (if (includes? (body-text mail-body) "credited") 1 -1)]
     (when (> (count amount-rows) 1)
       (->> rows
-           (reduce (fn [txns {:keys [label value text]}]
+           (reduce (fn [txns {:keys [label value]}]
                      (if (= "amount" label)
                        (conj txns {:amt (parse-html-amount value sign)})
                        (if (seq txns)
@@ -188,7 +207,8 @@
                                         (update txns (dec (count txns)) assoc :merchant value)
                                         txns)
                                       txns)
-                               date (find-date text)]
+                               date (when (date-label? label)
+                                      (extract-us-date value))]
                            (if date
                              (update txns (dec (count txns)) assoc :on date)
                              txns))
@@ -206,7 +226,10 @@
         merchant (if html?
                    (find-html-merchant (get-in mail-body [:body :body]))
                    (find-merchant words))]
-    {:on (find-date words)
+    {:on (if html?
+           (or (find-html-date (get-in mail-body [:body :body]))
+               (find-date words))
+           (find-date words))
      :amt (find-amount words (if (includes? words "credited") 1 -1))
      :merchant merchant}))
 

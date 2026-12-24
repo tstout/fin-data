@@ -1,7 +1,7 @@
 (ns fin-data.boa-parse-test
   (:require [clojure.test :refer [deftest is run-tests]]
             [fin-data.fixtures :refer [load-res]]
-            [fin-data.boa-parse :refer [parse-body parse-transactions body-text]]))
+            [fin-data.boa-parse :refer [find-date parse-body parse-transactions body-text]]))
 
 (deftest parse-type-6
   (is (= {:merchant "TEST MERCHANT TYPE 6"
@@ -63,6 +63,28 @@
       (is (= "ACME PAYROLL"
              (:merchant (parse-body email)))
           (str "merchant label: " label)))))
+
+(deftest extracts-dates-from-labeled-us-date-fields
+  (is (= "November 30, 2023"
+         (find-date "Transaction date: November 30, 2023")))
+  (is (= "11/28/2023"
+         (find-date "Transaction date: 11/28/2023")))
+  (is (= "November 30, 2023"
+         (find-date "When: on November 30, 2023")))
+  (is (nil? (find-date "This email was sent on December 23, 2026"))))
+
+(deftest parses-html-date-from-labeled-transaction-row
+  (let [email {:body {:content-type "TEXT/HTML"
+                      :body (str "<table>"
+                                 "<tr><td>Amount:</td><td>$1.23</td></tr>"
+                                 "<tr><td>Transaction date:</td><td>12/23/2026</td></tr>"
+                                 "<tr><td>Amount:</td><td>$4.56</td></tr>"
+                                 "<tr><td>Purchase date:</td><td>Dec 24, 2026</td></tr>"
+                                 "</table>")}}]
+    (is (= [{:amt -1.23M :on "12/23/2026"}
+            {:amt -4.56M :on "Dec 24, 2026"}]
+           (mapv #(select-keys % [:amt :on])
+                 (parse-transactions email))))))
 
 (comment
   *e
