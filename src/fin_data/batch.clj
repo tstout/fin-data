@@ -1,6 +1,7 @@
 (ns fin-data.batch
   (:require [fin-data.db-io :refer [purge-logs]]
             [fin-data.backup :refer [backup-daily!]]
+            [fin-data.summary :refer [send-daily-summary!]]
             [clojure.tools.logging :as log]
             [fin-data.boa-parse :as boa]
             [fin-data.timers :refer [daily-fn]]))
@@ -17,10 +18,15 @@
   (delay (daily-fn "America/Chicago" 02 00 backup-daily!)
          (log/info "Daily database backup started - every day at 02:00 America/Chicago")))
 
+(def daily-summary
+  (delay (daily-fn "America/Chicago" 06 00 send-daily-summary!)
+         (log/info "Daily email summary started - every day at 06:00 America/Chicago")))
+
 (defn start-batch-jobs []
   @log-cleaner 
   @email-poller 
   @database-backup
+  @daily-summary
   (log/info "Batch jobs started"))
 
 

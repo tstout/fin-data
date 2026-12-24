@@ -12,6 +12,7 @@
                                                 :git/sha "f4d963f"}
            org.clojure/tools.logging           {:mvn/version "1.2.4"}
            io.forward/clojure-mail             {:mvn/version "1.0.8"}
+           com.draines/postal                  {:mvn/version "2.0.2"}
            org.jsoup/jsoup                     {:mvn/version "1.8.3"}}
 
  :aliases {:fin-data {:main-opts ["-m" "fin-data.core"]}

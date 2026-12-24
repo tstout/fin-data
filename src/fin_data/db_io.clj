@@ -85,6 +85,20 @@
                      [(sql-text :select-boa-import)]
                      {:builder-fn rs/as-unqualified-lower-maps}))))
 
+(defn select-recent-checking []
+  (with-conn
+    (fn [conn]
+      (jdbc/execute! conn
+                     [(sql-text :summary-recent-checking)]
+                     {:builder-fn rs/as-unqualified-lower-maps}))))
+
+(defn select-recent-non-info-logs []
+  (with-conn
+    (fn [conn]
+      (jdbc/execute! conn
+                     [(sql-text :summary-recent-non-info-logs)]
+                     {:builder-fn rs/as-unqualified-lower-maps}))))
+
 (defn calc-md5
   "Calc MD5 sum for adding to import table. This is needed to generate a 
    primary key for the BOA statements. The CSV download does not provide
